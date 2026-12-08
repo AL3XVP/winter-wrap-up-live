@@ -5,7 +5,7 @@ A live winter trivia game played on phones, Kahoot-style, that runs entirely as 
 - **Host (projector):** open `host.html`. It shows a QR code, the join link and a 6-digit PIN.
 - **Students:** scan the QR code or open the site, enter the PIN and a nickname.
 
-The game runs in the host's browser tab. Phones connect to it directly over the internet (WebRTC through the free PeerJS service), so students can use any Wi-Fi or cellular data.
+The game runs in the host's browser tab. Phones talk to it through free public message relays over secure web connections (HiveMQ, shiftr.io and EMQX, tried in that order), so students can use school Wi-Fi or cellular data.
 
 ## Hosting tips
 

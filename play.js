@@ -1,12 +1,18 @@
-// Winter Wrap-Up Live — player. Connects straight to the host's browser (WebRTC via PeerJS).
-const PREFIX = "wwu-live-7k3q-";
+// Winter Wrap-Up Live — player. Talks to the host's browser through public MQTT relays (secure websockets).
+const BROKERS = [
+  { url: "wss://broker.hivemq.com:8884/mqtt" },
+  { url: "wss://public.cloud.shiftr.io", username: "public", password: "public" },
+  { url: "wss://broker.emqx.io:8084/mqtt" },
+];
+const T = (pin, s) => "wwu7k3q/" + pin + "/" + s;
 const LETTERS = ["A", "B", "C", "D"];
 const STORE = "winterLive.player";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const newPid = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
 
 let me = JSON.parse(localStorage.getItem(STORE) || "null"); // { pid, pin, name }
-let peer = null, conn = null, dialFail = null, inGame = false, retryTimer = null, lostSince = 0;
+let client = null, clientKey = "", waiter = null, inGame = false, lastHb = 0, downSince = 0, lastRejoin = 0, reconnecting = false;
 let S = null, offset = 0, tick = null, pending = null, lastKey = null;
 
 const params = new URLSearchParams(location.search);
@@ -23,73 +29,105 @@ const ordinal = n => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th"
 const offline = on => { $("offline").style.display = on ? "block" : "none"; };
 
 // ---------------- connection ----------------
-function ensurePeer() {
-  return new Promise((resolve, reject) => {
-    if (peer && peer.open) return resolve(peer);
-    if (peer) try { peer.destroy(); } catch {}
-    const p = peer = new Peer({ debug: 0 });
-    const t = setTimeout(() => reject(new Error("net")), 15000);
-    p.on("open", () => { clearTimeout(t); resolve(p); });
-    p.on("error", e => {
-      if (e.type === "peer-unavailable") { if (dialFail) dialFail("nogame"); }
-      else { clearTimeout(t); reject(new Error("net")); if (dialFail) dialFail("net"); }
+function tryBroker(b, pin, pid) {
+  return new Promise(resolve => {
+    const c = mqtt.connect(b.url, {
+      username: b.username, password: b.password, clientId: "wwup_" + newPid().slice(0, 14),
+      reconnectPeriod: 2000, connectTimeout: 7000, clean: true, keepalive: 20,
+      will: { topic: T(pin, "h"), payload: JSON.stringify({ t: "bye", pid }), qos: 0, retain: false },
     });
-    p.on("disconnected", () => { /* signaling lost; data channel may still be fine */ });
+    c.on("error", () => {});
+    const t = setTimeout(() => { try { c.end(true); } catch {} resolve(null); }, 8000);
+    c.once("connect", () => {
+      c.subscribe([T(pin, "p/" + pid), T(pin, "all")], err => {
+        clearTimeout(t);
+        if (err) { try { c.end(true); } catch {} resolve(null); } else resolve(c);
+      });
+    });
   });
 }
-async function dial(pin, hello) {
-  const p = await ensurePeer();
-  return new Promise((resolve, reject) => {
-    const c = p.connect(PREFIX + pin, { serialization: "json", reliable: true });
-    let done = false;
-    const t = setTimeout(() => fail("timeout"), 15000);
-    function fail(why) { if (done) return; done = true; clearTimeout(t); dialFail = null; try { c.close(); } catch {} reject(new Error(why)); }
-    dialFail = fail;
-    c.on("open", () => c.send(hello));
-    c.on("data", m => {
-      if (done) return onData(m);
-      if (m.t === "joined") { done = true; clearTimeout(t); dialFail = null; conn = c; resolve(m); }
-      else if (m.t === "error") fail("error:" + m.msg);
-      else if (m.t === "gone") fail("gone");
+async function connectRelay(pin, pid) {
+  const key = pin + "/" + pid;
+  if (client && clientKey === key && client.connected) return client;
+  if (client) try { client.end(true); } catch {}
+  client = null; clientKey = "";
+  for (const b of BROKERS) {
+    const c = await tryBroker(b, pin, pid);
+    if (!c) continue;
+    client = c; clientKey = key;
+    c.on("message", (topic, buf) => {
+      let m; try { m = JSON.parse(buf.toString()); } catch { return; }
+      if (topic.endsWith("/all")) onBroadcast(m); else onPrivate(m);
     });
-    c.on("close", () => { if (!done) fail("closed"); else if (conn === c) onLost(); });
-    c.on("error", () => { if (!done) fail("net"); });
+    c.on("connect", () => { downSince = 0; if (inGame) sendRejoin(true); });   // auto-reconnects re-subscribe by themselves
+    c.on("offline", () => { if (!downSince) downSince = Date.now(); if (inGame) offline(true); });
+    return c;
+  }
+  throw new Error("net");
+}
+function send(msg) {
+  if (!(client && client.connected && me && me.pid)) return false;
+  client.publish(T(me.pin, "h"), JSON.stringify({ ...msg, pid: me.pid }));
+  return true;
+}
+function sendRejoin(force) {
+  if (!force && Date.now() - lastRejoin < 3000) return;
+  lastRejoin = Date.now();
+  send({ t: "join", rejoin: true });
+}
+// ask the host something and wait for joined / error / gone
+async function request(pin, pid, msg) {
+  const c = await connectRelay(pin, pid);
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => { waiter = null; reject(new Error("nogame")); }, 10000);
+    waiter = { resolve: m => { clearTimeout(t); resolve(m); }, reject: e => { clearTimeout(t); reject(e); } };
+    c.publish(T(pin, "h"), JSON.stringify({ ...msg, pid }));
   });
 }
-
-function onData(m) {
-  if (m.t === "state") { offline(false); S = m.s; offset = S.hostNow - Date.now(); render(); }
-  else if (m.t === "kicked") goneScreen("The host removed you from the game, or started a new one.");
+function onPrivate(m) {
+  if (waiter && (m.t === "joined" || m.t === "error" || m.t === "gone")) {
+    const w = waiter; waiter = null;
+    if (m.t === "joined") w.resolve(m); else w.reject(new Error(m.t === "gone" ? "gone" : "error:" + m.msg));
+    return;
+  }
+  if (!inGame) return;
+  if (m.t === "state") { lastHb = Date.now(); offline(false); S = m.s; offset = S.hostNow - Date.now(); render(); }
+  else if (m.t === "kicked" || m.t === "gone") goneScreen("The host removed you from the game, or started a new one.");
+}
+function onBroadcast(m) {
+  if (!inGame) return;
+  if (m.t === "hb") { lastHb = Date.now(); offline(false); }
+  else if (m.t === "hello") { lastHb = Date.now(); sendRejoin(true); }     // host page was refreshed
+  else if (m.t === "ended") goneScreen("The host started a new game. Ask for the new PIN.");
 }
 function goneScreen(text) {
-  inGame = false; clearTimeout(retryTimer); offline(false); mood(null);
-  if (conn) try { conn.close(); } catch {}
-  conn = null;
+  inGame = false; offline(false); mood(null);
+  if (client) try { client.end(true); } catch {}
+  client = null; clientKey = "";
   localStorage.removeItem(STORE);
   me = me ? { name: me.name } : null;
   $("goneSub").textContent = text;
   show("gone");
 }
-function onLost() {
+// watchdog: stay in touch with the host, recover from dropped connections
+setInterval(async () => {
   if (!inGame) return;
-  conn = null; offline(true);
-  if (!lostSince) lostSince = Date.now();
-  clearTimeout(retryTimer);
-  retryTimer = setTimeout(rejoin, 1500);
-}
-async function rejoin() {
-  if (!inGame || (conn && conn.open)) return;
-  try {
-    await dial(me.pin, { t: "join", pid: me.pid, rejoin: true });
-    lostSince = 0; offline(false);
-  } catch (e) {
-    if (e.message === "gone") return goneScreen("The host removed you from the game, or started a new one.");
-    if (e.message === "nogame" && Date.now() - lostSince > 5 * 60e3) return goneScreen("The game isn't running anymore.");
-    retryTimer = setTimeout(rejoin, 2500);
+  const now = Date.now();
+  if (client && client.connected) {
+    send({ t: "ping" });
+    if (now - lastHb > 12000) { offline(true); sendRejoin(false); }
+    if (now - lastHb > 10 * 60e3) goneScreen("The game isn't running anymore.");
+  } else if (!reconnecting && downSince && now - downSince > 15000) {
+    // this relay has been down a while: try the others
+    reconnecting = true;
+    try { await connectRelay(me.pin, me.pid); downSince = 0; sendRejoin(true); } catch { downSince = Date.now(); }
+    reconnecting = false;
   }
-}
+}, 4000);
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && inGame && !(conn && conn.open)) { clearTimeout(retryTimer); rejoin(); }
+  if (document.visibilityState !== "visible" || !inGame) return;
+  if (client && client.connected) sendRejoin(true);
+  else if (client) try { client.reconnect(); } catch {}
 });
 
 // ---------------- join ----------------
@@ -99,16 +137,17 @@ $("joinForm").onsubmit = async e => {
   if (pin.length !== 6) return $("joinMsg").textContent = "The game PIN has 6 digits.";
   if (!name) return $("joinMsg").textContent = "Pick a nickname.";
   $("joinBtn").disabled = true; $("joinBtn").textContent = "Joining…"; $("joinMsg").textContent = "";
+  const pid = newPid();
   try {
-    const m = await dial(pin, { t: "join", name });
-    me = { pid: m.id, pin, name: m.name };
+    const m = await request(pin, pid, { t: "join", name });
+    me = { pid, pin, name: m.name };
     localStorage.setItem(STORE, JSON.stringify(me));
-    inGame = true;
+    inGame = true; lastHb = Date.now();
   } catch (err) {
     const why = err.message;
     $("joinMsg").textContent = why.startsWith("error:") ? why.slice(6)
       : why === "nogame" ? "No game found with that PIN. Check the big screen."
-      : "Couldn't connect. Check your internet and try again.";
+      : "Couldn't reach the game. Try switching between Wi-Fi and cellular data.";
   } finally { $("joinBtn").disabled = false; $("joinBtn").textContent = "Join"; }
 };
 $("rejoinBtn").onclick = () => { $("pinIn").value = ""; show("join"); };
@@ -118,8 +157,7 @@ function answer(i) {
   pending = i;
   if (navigator.vibrate) navigator.vibrate(30);
   showLocked(i);
-  if (conn && conn.open) conn.send({ t: "answer", choice: i });
-  else { pending = null; offline(true); render(); }
+  if (!send({ t: "answer", choice: i })) { pending = null; offline(true); render(); }
 }
 function showLocked(i) {
   const c = $("lockedChoice"); c.className = "chosen a" + i;
@@ -185,7 +223,7 @@ function render() {
 // ---------------- boot: quietly rejoin a game this phone was already in ----------------
 if (me && me.pid && me.pin && (!params.get("pin") || params.get("pin") === me.pin)) {
   $("waitBig").textContent = "Rejoining…"; $("waitSub").textContent = ""; show("wait"); $("hdr").style.display = "none";
-  dial(me.pin, { t: "join", pid: me.pid, rejoin: true })
-    .then(() => { inGame = true; })
+  request(me.pin, me.pid, { t: "join", rejoin: true })
+    .then(() => { inGame = true; lastHb = Date.now(); })
     .catch(() => { localStorage.removeItem(STORE); me = { name: me.name }; show("join"); });
 }

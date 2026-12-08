@@ -1,6 +1,11 @@
 // Winter Wrap-Up Live — host. The whole game runs in this browser tab;
-// players' phones connect to it directly (WebRTC via PeerJS).
-const PREFIX = "wwu-live-7k3q-";          // namespaces our game PINs on the public PeerJS server
+// players' phones talk to it through public MQTT relays (secure websockets, port 443/8884/8084).
+const BROKERS = [
+  { url: "wss://broker.hivemq.com:8884/mqtt" },
+  { url: "wss://public.cloud.shiftr.io", username: "public", password: "public" },
+  { url: "wss://broker.emqx.io:8084/mqtt" },
+];
+const T = (pin, s) => "wwu7k3q/" + pin + "/" + s;  // topic names for one game
 const INTRO_MS = 4000, GRACE_MS = 800, SAVE_KEY = "winterLive.host";
 const LETTERS = ["A", "B", "C", "D"];
 const $ = id => document.getElementById(id);
@@ -8,9 +13,9 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const rand = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const newId = () => [...crypto.getRandomValues(new Uint8Array(9))].map(b => b.toString(16).padStart(2, "0")).join("");
 
-let idRetries = 0;
-let QUIZ, QUESTIONS, game, peer, S = null, lastPhase = null, lastQ = null, tick = null;
-const conns = new Map(); // playerId -> DataConnection
+let QUIZ, QUESTIONS, game, relays = [], S = null, lastPhase = null, lastQ = null, tick = null;
+const route = new Map();    // playerId -> index of the relay that phone uses
+const lastSeen = new Map(); // playerId -> last time we heard from it
 const joinUrl = () => new URL(".", location.href).href;
 
 // ---------------- game state ----------------
@@ -22,7 +27,7 @@ function newGame(keepPlayers, pin) {
   game = { pin: pin || String(100000 + rand(900000)), phase: "lobby", q: -1, openedAt: 0, endsAt: 0, timer: null, players, answers: new Map(), counts: [0, 0, 0, 0] };
 }
 const ranked = () => [...game.players.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-const online = id => { const c = conns.get(id); return !!(c && c.open); };
+const online = id => Date.now() - (lastSeen.get(id) || 0) < 30000;
 
 function save() {
   const { pin, phase, q } = game;
@@ -122,39 +127,46 @@ function playerView(id) {
     result: showsAnswer() ? { correct: p.lastCorrect, points: p.lastPoints } : null,
   };
 }
-function sendState(id) { const c = conns.get(id); if (c && c.open) try { c.send({ t: "state", s: playerView(id) }); } catch {} }
-function update() { save(); for (const id of conns.keys()) sendState(id); render(); }
+function sendTo(id, msg) {
+  const c = relays[route.get(id)];
+  if (c && c.connected) c.publish(T(game.pin, "p/" + id), JSON.stringify(msg));
+}
+function sendState(id) { sendTo(id, { t: "state", s: playerView(id) }); }
+function update() { save(); for (const id of game.players.keys()) if (route.has(id)) sendState(id); render(); }
 
-// ---------------- networking ----------------
+// ---------------- networking (public MQTT relays over secure websockets) ----------------
+// The host listens on every relay; each phone uses the first relay it can reach.
 function cleanName(raw) { return String(raw || "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, 16); }
-function onMessage(conn, m) {
-  if (!m || typeof m !== "object") return;
+const validPid = pid => typeof pid === "string" && /^[a-f0-9]{16,40}$/.test(pid);
+function onMessage(i, m) {
+  if (!m || typeof m !== "object" || !validPid(m.pid)) return;
+  const pid = m.pid, wasOnline = online(pid);
+  route.set(pid, i);
+  if (m.t === "bye") { lastSeen.delete(pid); return presenceChanged(); }
+  lastSeen.set(pid, Date.now());
   if (m.t === "join") {
-    if (m.pid && game.players.has(m.pid)) return attach(conn, m.pid);
-    if (m.rejoin) { try { conn.send({ t: "gone" }); } catch {} return; }
+    if (game.players.has(pid)) return attach(pid);
+    if (m.rejoin) return sendTo(pid, { t: "gone" });
     const name = cleanName(m.name);
-    const fail = msg => { try { conn.send({ t: "error", msg }); } catch {} };
+    const fail = msg => sendTo(pid, { t: "error", msg });
     if (!name) return fail("Enter a nickname.");
     if ([...game.players.values()].some(p => p.name.toLowerCase() === name.toLowerCase())) return fail("Someone already has that nickname. Try another.");
     if (game.phase === "final") return fail("This game has ended.");
     if (game.players.size >= 200) return fail("The game is full.");
-    const id = newId();
-    game.players.set(id, freshPlayer(id, name));
+    game.players.set(pid, freshPlayer(pid, name));
     save();
-    attach(conn, id);
-  } else if (m.t === "answer" && conn.pid) {
-    submitAnswer(conn.pid, m.choice);
+    attach(pid);
+  } else if (m.t === "answer") {
+    submitAnswer(pid, m.choice);
+  } else if (!wasOnline && game.players.has(pid)) {
+    sendState(pid); render();
   }
 }
-function attach(conn, id) {
-  const old = conns.get(id);
-  if (old && old !== conn) try { old.close(); } catch {}
-  conn.pid = id; conns.set(id, conn);
-  conn.send({ t: "joined", id, name: game.players.get(id).name });
-  sendState(id); render();
+function attach(pid) {
+  sendTo(pid, { t: "joined", id: pid, name: game.players.get(pid).name });
+  sendState(pid); render();
 }
-function onClose(conn) {
-  if (conn.pid && conns.get(conn.pid) === conn) conns.delete(conn.pid);
+function presenceChanged() {
   if (game.phase === "question") {
     const active = [...game.players.keys()].filter(online);
     if (active.length && active.every(pid => game.answers.has(pid))) return reveal();
@@ -162,52 +174,61 @@ function onClose(conn) {
   render();
 }
 function kick(id) {
-  const c = conns.get(id);
-  if (c) { try { c.send({ t: "kicked" }); } catch {} setTimeout(() => { try { c.close(); } catch {} }, 300); conns.delete(id); }
-  game.players.delete(id); game.answers.delete(id);
+  sendTo(id, { t: "kicked" });
+  game.players.delete(id); game.answers.delete(id); lastSeen.delete(id);
   update();
 }
 
 function status(text, bad) { $("net").textContent = text; $("err").textContent = text; $("err").style.display = bad ? "block" : "none"; }
-function openPeer() {
-  if (peer) { try { peer.destroy(); } catch {} }
-  for (const c of conns.values()) try { c.close(); } catch {}
-  conns.clear();
-  status("Connecting…", false);
-  peer = new Peer(PREFIX + game.pin, { debug: 0 });
-  peer.on("open", () => { idRetries = 0; status("Ready for players", false); });
-  peer.on("connection", conn => {
-    conn.on("data", m => onMessage(conn, m));
-    conn.on("close", () => onClose(conn));
-    conn.on("error", () => onClose(conn));
-  });
-  peer.on("disconnected", () => { status("Lost connection — retrying…", true); setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 1500); });
-  peer.on("error", e => {
-    if (e.type === "unavailable-id") {
-      // After a refresh the old connection can hold the PIN for a few seconds: retry, then give up and pick a new PIN.
-      if (idRetries++ < 6) { status("Reclaiming game PIN…", false); setTimeout(openPeer, 2500); }
-      else { idRetries = 0; newGame(true); save(); openPeer(); render(); }
-    } else if (e.type === "network" || e.type === "server-error" || e.type === "socket-error" || e.type === "socket-closed") {
-      status("Can't reach the game server — check the internet connection. Retrying…", true);
-      setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000);
-    }
-  });
+function netStatus() {
+  const up = relays.filter(c => c && c.connected).length;
+  if (up) status("Ready for players", false);
+  else status(netSince && Date.now() - netSince > 8000 ? "Can't reach the game relays — check the internet connection. Retrying…" : "Connecting…", !!(netSince && Date.now() - netSince > 8000));
 }
+let netSince = 0;
+function openRelay() {
+  for (const c of relays) try { c.end(true); } catch {}
+  relays = []; route.clear();
+  netSince = Date.now();
+  const pin = game.pin;
+  BROKERS.forEach((b, i) => {
+    const c = mqtt.connect(b.url, { username: b.username, password: b.password, clientId: "wwuh_" + newId().slice(0, 12), reconnectPeriod: 3000, connectTimeout: 10000, clean: true, keepalive: 30 });
+    relays[i] = c;
+    c.on("connect", () => {
+      c.subscribe(T(pin, "h"), { qos: 0 });
+      c.publish(T(pin, "all"), JSON.stringify({ t: "hello" }));   // tells phones to re-sync after a host refresh
+      netStatus();
+    });
+    c.on("message", (topic, buf) => { let m; try { m = JSON.parse(buf.toString()); } catch { return; } onMessage(i, m); });
+    c.on("close", netStatus); c.on("offline", netStatus); c.on("error", () => {});
+  });
+  netStatus();
+}
+setInterval(() => {
+  // heartbeat so phones know the host is still here; also refresh who is online
+  if (!game) return;
+  const msg = JSON.stringify({ t: "hb" });
+  for (const c of relays) if (c && c.connected) c.publish(T(game.pin, "all"), msg);
+  const now = [...game.players.keys()].filter(online).join();
+  if (now !== lastOnline) { lastOnline = now; presenceChanged(); }
+  netStatus();
+}, 4000);
+let lastOnline = "";
 
 // ---------------- controls ----------------
 $("startBtn").onclick = next; $("qBtn").onclick = next; $("lbBtn").onclick = next;
 $("againBtn").onclick = () => { newGame(true, game.pin); update(); };
 $("newBtn").onclick = () => {
   if (!confirm("Start a new game? Everyone will need to rejoin with a new PIN.")) return;
-  for (const c of conns.values()) try { c.send({ t: "kicked" }); } catch {}
-  newGame(false); save(); openPeer(); render();
+  for (const c of relays) if (c && c.connected) c.publish(T(game.pin, "all"), JSON.stringify({ t: "ended" }));
+  newGame(false); save(); lastSeen.clear(); setTimeout(() => { openRelay(); render(); }, 300);
 };
 document.addEventListener("keydown", e => {
   if (!["Space", "Enter", "ArrowRight"].includes(e.code) || !game || game.phase === "final") return;
   if (game.phase === "lobby" && !game.players.size) return;
   e.preventDefault(); next();
 });
-addEventListener("pagehide", () => { if (peer) try { peer.destroy(); } catch {} });
+addEventListener("pagehide", () => { for (const c of relays) try { c.end(true); } catch {} });
 addEventListener("beforeunload", e => { if (game && game.phase !== "lobby" && game.phase !== "final") { e.preventDefault(); e.returnValue = ""; } });
 
 // ---------------- rendering ----------------
@@ -350,5 +371,5 @@ function burst() { for (let i = 0; i < 220; i++) flakes.push(flake(true)); }
 fetch("questions.json", { cache: "no-store" }).then(r => r.json()).then(data => {
   QUIZ = data; QUESTIONS = data.questions;
   if (!restore()) newGame(false);
-  save(); openPeer(); render();
+  save(); openRelay(); render();
 }).catch(() => status("Couldn't load questions.json", true));
