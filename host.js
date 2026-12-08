@@ -228,7 +228,6 @@ function render() {
   if (phase === "lobby") {
     show("lobby");
     $("qcount").textContent = S.total + " questions";
-    $("joinUrl").textContent = joinUrl().replace(/^https?:\/\//, "").replace(/\/$/, "");
     $("pin").textContent = S.pin.slice(0, 3) + " " + S.pin.slice(3);
     if ($("qr").dataset.pin !== S.pin) { $("qr").src = qrDataUrl(joinUrl() + "?pin=" + S.pin); $("qr").dataset.pin = S.pin; }
     $("pcount").textContent = S.players.length;
