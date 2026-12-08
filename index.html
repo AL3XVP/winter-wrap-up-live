@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1630">
+<title>Winter Wrap-Up Live</title>
+<style>
+  :root {
+    --ink: #0b1d3a; --night: #0a1630; --frost: #e8f3ff; --muted: #9db2d2;
+    --a: #e0475b; --b: #2f8fd8; --c: #2e9e6a; --d: #e3a21a; --good: #27a567; --bad: #d8435a;
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { background: radial-gradient(600px 400px at 10% -10%, #24497f 0%, transparent 65%), var(--night); color: #fff; min-height: 100dvh; display: flex; flex-direction: column; overscroll-behavior: none; transition: background-color .3s; }
+  body.good { background: var(--good); } body.bad { background: var(--bad); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: max(12px, env(safe-area-inset-top)) 16px 10px; font-weight: 800; background: rgba(0,0,0,.18); }
+  header .me { max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .sc { background: rgba(255,255,255,.16); padding: 4px 12px; border-radius: 99px; }
+  main { flex: 1; display: flex; flex-direction: column; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.on { display: flex; }
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+  .logo { font-size: 1.9rem; font-weight: 900; line-height: 1.1; }
+  .logo b { color: #9fd3ff; display: block; font-size: .7em; letter-spacing: .12em; text-transform: uppercase; }
+  .card { background: #fff; color: var(--ink); border-radius: 18px; padding: 20px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; }
+  input { font: inherit; font-size: 1.3rem; font-weight: 800; text-align: center; padding: 14px; border: 3px solid #d5e0ef; border-radius: 12px; color: var(--ink); width: 100%; outline: none; }
+  input:focus { border-color: var(--b); }
+  .btn { font: inherit; font-size: 1.25rem; font-weight: 900; border: 0; border-radius: 12px; padding: 15px; background: var(--ink); color: #fff; cursor: pointer; }
+  .btn:disabled { opacity: .5; }
+  .msg { color: var(--bad); font-weight: 700; min-height: 1.2em; font-size: .95rem; }
+  .big { font-size: 2.1rem; font-weight: 900; line-height: 1.1; }
+  .sub { color: var(--frost); opacity: .85; font-weight: 600; font-size: 1.05rem; }
+  .spin { width: 46px; height: 46px; border-radius: 50%; border: 5px solid rgba(255,255,255,.2); border-top-color: #fff; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .qmeta { display: flex; justify-content: space-between; align-items: center; font-weight: 800; color: var(--muted); margin-bottom: 8px; }
+  .qmeta .t { color: #fff; background: rgba(255,255,255,.16); padding: 3px 12px; border-radius: 99px; min-width: 3.2em; text-align: center; }
+  .qq { font-weight: 800; font-size: 1.15rem; line-height: 1.25; margin-bottom: 14px; }
+  .answers { flex: 1; display: grid; grid-template-rows: repeat(4, 1fr); gap: 10px; min-height: 300px; }
+  .ans { font: inherit; border: 0; border-radius: 16px; color: #fff; font-weight: 900; font-size: 1.3rem; display: flex; align-items: center; gap: 14px; padding: 10px 16px; text-align: left; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,.25); transition: transform .08s, opacity .2s; }
+  .ans:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+  .ans .k { flex: none; width: 44px; height: 44px; border-radius: 10px; background: rgba(0,0,0,.2); display: grid; place-items: center; }
+  .a0 { background: var(--a); } .a1 { background: var(--b); } .a2 { background: var(--c); } .a3 { background: var(--d); }
+  .badge { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; font-size: 3rem; font-weight: 900; background: rgba(255,255,255,.2); animation: pop .4s ease-out; }
+  .pts { font-size: 1.6rem; font-weight: 900; background: rgba(0,0,0,.2); padding: 8px 20px; border-radius: 12px; }
+  .chosen { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 12px; font-weight: 800; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .linkbtn { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; margin-top: 10px; }
+  .offline { position: fixed; top: 0; left: 0; right: 0; background: #ffb020; color: var(--ink); text-align: center; font-weight: 800; padding: 6px; display: none; z-index: 5; }
+</style>
+</head>
+<body>
+<div class="offline" id="offline">Reconnecting…</div>
+<header id="hdr" style="display:none"><span class="me" id="hName"></span><span class="sc" id="hScore">0</span></header>
+<main>
+  <!-- JOIN -->
+  <section class="screen on" id="s-join">
+    <div class="center">
+      <div class="logo"><b>❄ Winter Wrap-Up</b>Live Quiz</div>
+      <form class="card" id="joinForm" autocomplete="off">
+        <input id="pinIn" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="Game PIN" aria-label="Game PIN">
+        <input id="nameIn" maxlength="16" placeholder="Nickname" aria-label="Nickname" autocapitalize="words">
+        <div class="msg" id="joinMsg"></div>
+        <button class="btn" id="joinBtn" type="submit">Join</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- WAIT (lobby / leaderboard) -->
+  <section class="screen" id="s-wait">
+    <div class="center">
+      <div class="big" id="waitBig">You're in!</div>
+      <div class="sub" id="waitSub">See your name on the big screen?</div>
+      <div class="spin" id="waitSpin"></div>
+    </div>
+  </section>
+
+  <!-- INTRO -->
+  <section class="screen" id="s-intro">
+    <div class="center">
+      <div class="sub" id="introNum"></div>
+      <div class="big" id="introText" style="font-size:1.6rem"></div>
+      <div class="sub">Get ready…</div>
+    </div>
+  </section>
+
+  <!-- QUESTION -->
+  <section class="screen" id="s-question">
+    <div class="qmeta"><span id="qNum"></span><span class="t" id="qTime">20</span></div>
+    <div class="qq" id="qText"></div>
+    <div class="answers" id="answers"></div>
+  </section>
+
+  <!-- LOCKED -->
+  <section class="screen" id="s-locked">
+    <div class="center">
+      <div class="big">Locked in!</div>
+      <div class="chosen" id="lockedChoice"></div>
+      <div class="sub">Waiting for everyone else…</div>
+      <div class="spin"></div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section class="screen" id="s-result">
+    <div class="center">
+      <div class="badge" id="rBadge"></div>
+      <div class="big" id="rBig"></div>
+      <div class="pts" id="rPts"></div>
+      <div class="sub" id="rSub"></div>
+      <div class="sub" id="rRank"></div>
+    </div>
+  </section>
+
+  <!-- FINAL -->
+  <section class="screen" id="s-final">
+    <div class="center">
+      <div class="sub">Game over</div>
+      <div class="badge" id="fBadge"></div>
+      <div class="big" id="fBig"></div>
+      <div class="pts" id="fPts"></div>
+      <div class="sub">Thanks for playing ❄</div>
+    </div>
+  </section>
+
+  <!-- REMOVED -->
+  <section class="screen" id="s-gone">
+    <div class="center">
+      <div class="big">You're not in this game</div>
+      <div class="sub" id="goneSub">The host may have removed you or started a new game.</div>
+      <button class="btn" id="rejoinBtn" style="width:100%;max-width:380px">Join again</button>
+    </div>
+  </section>
+</main>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="play.js"></script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winter Wrap-Up Live · Host</title>
+<style>
+  :root {
+    --ink: #0b1d3a; --night: #0a1630; --deep: #13284f; --frost: #e8f3ff; --muted: #8fa6c8;
+    --a: #e0475b; --b: #2f8fd8; --c: #2e9e6a; --d: #e3a21a;
+    --radius: 18px;
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: radial-gradient(1200px 700px at 20% -10%, #24497f 0%, transparent 60%), radial-gradient(900px 600px at 110% 110%, #1d3f6b 0%, transparent 55%), var(--night); color: #fff; overflow: hidden; }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  main { position: relative; z-index: 1; height: 100vh; display: flex; flex-direction: column; padding: 3vh 3.5vw; gap: 2.5vh; }
+  .screen { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 2.5vh; }
+  .screen.on { display: flex; }
+  .brand { font-weight: 800; letter-spacing: .02em; font-size: 1.1rem; color: var(--frost); opacity: .9; display: flex; align-items: center; gap: .5rem; }
+  .brand b { color: #9fd3ff; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: .8rem 1.6rem; font-weight: 800; font-size: 1.15rem; background: #fff; color: var(--ink); box-shadow: 0 4px 0 #b9c9e2; transition: transform .08s; }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b9c9e2; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.ghost { background: rgba(255,255,255,.12); color: #fff; box-shadow: none; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .pill { background: rgba(255,255,255,.12); padding: .45rem 1rem; border-radius: 999px; font-weight: 700; font-size: 1.05rem; }
+
+  /* lobby */
+  .lobby-top { display: grid; grid-template-columns: 1fr auto; gap: 3vw; align-items: stretch; }
+  .join-card { background: #fff; color: var(--ink); border-radius: var(--radius); padding: 2.2vh 2.5vw; display: flex; flex-direction: column; justify-content: center; gap: .6vh; }
+  .join-card .lbl { font-weight: 700; color: #4a6185; font-size: clamp(1rem, 1.7vw, 1.6rem); }
+  .join-card .url { font-weight: 900; font-size: clamp(1.6rem, 3.4vw, 3.4rem); letter-spacing: -.01em; word-break: break-all; }
+  .join-card .pin { font-weight: 900; font-size: clamp(3rem, 8vw, 8rem); letter-spacing: .06em; line-height: 1; }
+  .qr { background: #fff; border-radius: var(--radius); padding: 1.2vh; display: grid; place-items: center; }
+  .qr img { width: min(30vh, 22vw); height: min(30vh, 22vw); display: block; }
+  .lobby-bar { display: flex; align-items: center; justify-content: space-between; }
+  .count { font-size: 1.6rem; font-weight: 800; }
+  .count span { font-size: 2.6rem; }
+  .names { flex: 1; min-height: 0; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .8rem; }
+  .chip { background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.18); padding: .55rem 1.1rem; border-radius: 12px; font-weight: 800; font-size: 1.35rem; cursor: pointer; animation: pop .35s ease-out; }
+  .chip:hover { background: var(--a); border-color: var(--a); text-decoration: line-through; }
+  .chip.off { opacity: .45; }
+  .hint { color: var(--muted); font-weight: 600; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  /* question */
+  .qtext { background: #fff; color: var(--ink); border-radius: var(--radius); padding: 3vh 3vw; font-size: clamp(1.6rem, 3.3vw, 3.4rem); font-weight: 900; text-align: center; line-height: 1.15; }
+  .mid { flex: 1; min-height: 0; display: grid; grid-template-columns: 12vw 1fr 12vw; align-items: center; gap: 2vw; }
+  .timer { width: 11vw; height: 11vw; max-width: 170px; max-height: 170px; border-radius: 50%; display: grid; place-items: center; font-size: clamp(2.4rem, 4.5vw, 4.4rem); font-weight: 900; background: conic-gradient(#9fd3ff var(--p, 100%), rgba(255,255,255,.12) 0); position: relative; justify-self: center; }
+  .timer::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--deep); z-index: 0; }
+  .timer b { position: relative; z-index: 1; }
+  .stat { text-align: center; font-weight: 800; }
+  .stat .n { font-size: clamp(2.4rem, 4.5vw, 4.4rem); line-height: 1; }
+  .stat .l { color: var(--muted); font-size: 1.2rem; }
+  .bars { height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2.2vw; padding-top: 2vh; }
+  .bar { width: 9vw; max-width: 140px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .4rem; height: 100%; }
+  .bar .fill { width: 100%; border-radius: 10px 10px 4px 4px; min-height: 8px; transition: height .6s cubic-bezier(.2,.9,.3,1.2); }
+  .bar .v { font-weight: 900; font-size: 1.8rem; }
+  .bar.dim { opacity: .35; }
+  .intro-art { flex: 1; display: grid; place-items: center; font-size: 1.5rem; color: var(--muted); font-weight: 700; }
+  .loader { width: 40vw; height: 12px; background: rgba(255,255,255,.15); border-radius: 99px; overflow: hidden; margin-top: 1.5vh; }
+  .loader i { display: block; height: 100%; background: #9fd3ff; width: 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6vh 1.2vw; }
+  .tile { border-radius: var(--radius); padding: 2.4vh 1.6vw; display: flex; align-items: center; gap: 1.2vw; font-weight: 900; font-size: clamp(1.3rem, 2.6vw, 2.6rem); min-height: 12vh; transition: opacity .3s, transform .3s; }
+  .tile .k { flex: none; width: 2.2em; height: 2.2em; border-radius: 12px; display: grid; place-items: center; background: rgba(0,0,0,.18); font-size: .8em; }
+  .tile .t { flex: 1; }
+  .tile .ok { font-size: 1.1em; display: none; }
+  .t0 { background: var(--a); } .t1 { background: var(--b); } .t2 { background: var(--c); } .t3 { background: var(--d); }
+  .grid.revealed .tile { opacity: .28; transform: scale(.97); }
+  .grid.revealed .tile.right { opacity: 1; transform: scale(1.02); box-shadow: 0 0 0 5px #fff; }
+  .grid.revealed .tile.right .ok { display: block; }
+  .foot { display: flex; justify-content: space-between; align-items: center; }
+
+  /* leaderboard */
+  .h1 { font-size: clamp(2rem, 4vw, 3.6rem); font-weight: 900; text-align: center; margin: 0; }
+  .board { flex: 1; display: flex; flex-direction: column; gap: 1.4vh; width: min(1000px, 90%); margin: 0 auto; justify-content: center; }
+  .row { display: flex; align-items: center; gap: 1.4rem; background: #fff; color: var(--ink); border-radius: 14px; padding: 1.6vh 1.6vw; font-weight: 900; font-size: clamp(1.3rem, 2.4vw, 2.2rem); animation: slide .45s ease-out both; }
+  .row .r { width: 2.2em; text-align: center; color: #4a6185; }
+  .row .nm { flex: 1; }
+  .row .mv { font-size: .7em; color: var(--c); width: 2.6em; }
+  .row .mv.down { color: var(--a); }
+  @keyframes slide { from { transform: translateX(-30px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* final */
+  .podium { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2vw; padding-bottom: 2vh; }
+  .step { width: 18vw; max-width: 260px; display: flex; flex-direction: column; align-items: center; gap: 1.2vh; }
+  .step .who { font-size: clamp(1.3rem, 2.4vw, 2.4rem); font-weight: 900; text-align: center; word-break: break-word; opacity: 0; animation: fadeup .6s ease-out forwards; }
+  .step .pts { color: var(--frost); font-weight: 700; font-size: 1.3rem; opacity: 0; animation: fadeup .6s ease-out forwards; }
+  .step .blk { width: 100%; border-radius: 16px 16px 0 0; display: grid; place-items: start center; padding-top: 2vh; font-size: clamp(2.6rem, 5vw, 5rem); font-weight: 900; color: var(--ink); transform-origin: bottom; animation: rise .8s cubic-bezier(.2,.9,.3,1.1) both; }
+  .s1 .blk { height: 38vh; background: linear-gradient(#fff, #cfe6ff); } .s2 .blk { height: 27vh; background: linear-gradient(#e9f1fb, #b8cde8); } .s3 .blk { height: 19vh; background: linear-gradient(#e3ecf7, #a9bfdc); }
+  .s3 .blk, .s3 .who, .s3 .pts { animation-delay: .2s; } .s2 .blk, .s2 .who, .s2 .pts { animation-delay: 1.4s; } .s1 .blk, .s1 .who, .s1 .pts { animation-delay: 2.8s; }
+  @keyframes rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes fadeup { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .err { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--a); padding: .6rem 1rem; border-radius: 10px; font-weight: 700; display: none; z-index: 5; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<main>
+  <!-- LOBBY -->
+  <section class="screen" id="s-lobby">
+    <div class="topbar"><div class="brand">❄ <span><b>Winter Wrap-Up</b> Live</span></div><div class="pill" id="qcount"></div></div>
+    <div class="lobby-top">
+      <div class="join-card">
+        <div class="lbl">On your phone, scan the code or go to</div>
+        <div class="url" id="joinUrl"></div>
+        <div class="lbl" style="margin-top:1vh">Game PIN</div>
+        <div class="pin" id="pin"></div>
+      </div>
+      <div class="qr"><img id="qr" alt="QR code to join"></div>
+    </div>
+    <div class="lobby-bar">
+      <div class="count"><span id="pcount">0</span> players</div>
+      <div class="hint"><span id="net">Connecting…</span> · Tap a name to remove it · Space = next</div>
+      <button id="startBtn" disabled>Start</button>
+    </div>
+    <div class="names" id="names"></div>
+  </section>
+
+  <!-- INTRO -->
+  <section class="screen" id="s-intro">
+    <div class="topbar"><div class="brand">❄ <span><b>Winter Wrap-Up</b> Live</span></div><div class="pill" id="introNum"></div></div>
+    <div class="intro-art">
+      <div style="text-align:center">
+        <div class="qtext" id="introText"></div>
+        <div class="loader" style="margin:3vh auto 0"><i id="introBar"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUESTION + REVEAL -->
+  <section class="screen" id="s-question">
+    <div class="topbar"><div class="brand">❄ <span><b>Winter Wrap-Up</b> Live</span></div><div class="pill" id="qNum"></div></div>
+    <div class="qtext" id="qText"></div>
+    <div class="mid">
+      <div class="timer" id="timer"><b id="timerN">20</b></div>
+      <div class="bars" id="bars"></div>
+      <div class="stat"><div class="n" id="ansN">0</div><div class="l" id="ansL">answers</div></div>
+    </div>
+    <div class="grid" id="tiles"></div>
+    <div class="foot"><div class="hint" id="qHint">Space = skip to answer</div><button id="qBtn">Skip</button></div>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section class="screen" id="s-leaderboard">
+    <div class="topbar"><div class="brand">❄ <span><b>Winter Wrap-Up</b> Live</span></div><div class="pill" id="lbNum"></div></div>
+    <h1 class="h1">Leaderboard</h1>
+    <div class="board" id="board"></div>
+    <div class="foot"><div class="hint">Space = next question</div><button id="lbBtn">Next question</button></div>
+  </section>
+
+  <!-- FINAL -->
+  <section class="screen" id="s-final">
+    <div class="topbar"><div class="brand">❄ <span><b>Winter Wrap-Up</b> Live</span></div><div class="pill">Final results</div></div>
+    <h1 class="h1">Champions of Winter</h1>
+    <div class="podium" id="podium"></div>
+    <div class="foot">
+      <button class="ghost" id="newBtn">New game (new PIN)</button>
+      <button id="againBtn">Play again with same players</button>
+    </div>
+  </section>
+</main>
+<div class="err" id="err"></div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="host.js"></script>
+</body>
+</html>

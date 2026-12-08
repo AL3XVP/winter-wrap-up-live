@@ -1,0 +1,170 @@
+{
+  "title": "Winter Wrap-Up",
+  "questions": [
+    {
+      "question": "Around what date is the winter solstice, the shortest day of the year, in the Northern Hemisphere?",
+      "choices": [
+        "November 30",
+        "December 21",
+        "January 1",
+        "February 2"
+      ],
+      "answer": 1,
+      "time": 20
+    },
+    {
+      "question": "How many sides does a snowflake almost always have?",
+      "choices": [
+        "4",
+        "5",
+        "6",
+        "8"
+      ],
+      "answer": 2,
+      "time": 20
+    },
+    {
+      "question": "What is the coldest continent on Earth?",
+      "choices": [
+        "Antarctica",
+        "Asia",
+        "Europe",
+        "North America"
+      ],
+      "answer": 0,
+      "time": 20
+    },
+    {
+      "question": "What color is a polar bear's skin under its fur?",
+      "choices": [
+        "White",
+        "Pink",
+        "Gray",
+        "Black"
+      ],
+      "answer": 3,
+      "time": 20
+    },
+    {
+      "question": "Which of these animals hibernates through the winter?",
+      "choices": [
+        "Deer",
+        "Groundhog",
+        "Moose",
+        "Red fox"
+      ],
+      "answer": 1,
+      "time": 20
+    },
+    {
+      "question": "Which country hosted the 2026 Winter Olympics?",
+      "choices": [
+        "Canada",
+        "Switzerland",
+        "Italy",
+        "Japan"
+      ],
+      "answer": 2,
+      "time": 20
+    },
+    {
+      "question": "Which US city hosted the 2002 Winter Olympics?",
+      "choices": [
+        "Salt Lake City",
+        "Denver",
+        "Lake Placid",
+        "Anchorage"
+      ],
+      "answer": 0,
+      "time": 20
+    },
+    {
+      "question": "Which winter sport uses brooms and a heavy granite stone slid across the ice?",
+      "choices": [
+        "Bobsled",
+        "Biathlon",
+        "Luge",
+        "Curling"
+      ],
+      "answer": 3,
+      "time": 20
+    },
+    {
+      "question": "How many nights does Hanukkah last?",
+      "choices": [
+        "6",
+        "7",
+        "8",
+        "12"
+      ],
+      "answer": 2,
+      "time": 20
+    },
+    {
+      "question": "On what date does Kwanzaa begin each year?",
+      "choices": [
+        "December 1",
+        "December 26",
+        "December 31",
+        "January 6"
+      ],
+      "answer": 1,
+      "time": 20
+    },
+    {
+      "question": "Lunar New Year 2027 starts the Year of which zodiac animal?",
+      "choices": [
+        "Goat",
+        "Dragon",
+        "Tiger",
+        "Rooster"
+      ],
+      "answer": 0,
+      "time": 20
+    },
+    {
+      "question": "Boston's snowiest winter on record, with over 110 inches of snow, was in which season?",
+      "choices": [
+        "1977-78",
+        "1995-96",
+        "2010-11",
+        "2014-15"
+      ],
+      "answer": 3,
+      "time": 20
+    },
+    {
+      "question": "At what temperature does water freeze in Fahrenheit?",
+      "choices": [
+        "0°F",
+        "32°F",
+        "40°F",
+        "100°F"
+      ],
+      "answer": 1,
+      "time": 20
+    },
+    {
+      "question": "What is the name of the talking snowman in Disney's Frozen?",
+      "choices": [
+        "Sven",
+        "Kristoff",
+        "Olaf",
+        "Frosty"
+      ],
+      "answer": 2,
+      "time": 20
+    },
+    {
+      "question": "Which country sends London a giant Christmas tree for Trafalgar Square every year?",
+      "choices": [
+        "Norway",
+        "Sweden",
+        "Finland",
+        "Denmark"
+      ],
+      "answer": 0,
+      "time": 20
+    }
+  ]
+}
