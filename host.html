@@ -93,6 +93,10 @@
   .s3 .blk, .s3 .who, .s3 .pts { animation-delay: .2s; } .s2 .blk, .s2 .who, .s2 .pts { animation-delay: 1.4s; } .s1 .blk, .s1 .who, .s1 .pts { animation-delay: 2.8s; }
   @keyframes rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
   @keyframes fadeup { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .sound { position: fixed; left: 16px; bottom: 16px; z-index: 6; font-size: 1rem; padding: .55rem .9rem; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; box-shadow: none; display: flex; align-items: center; gap: .45rem; }
+  .sound.ask { background: #fff; color: var(--ink); animation: nudge 1.6s ease-in-out infinite; }
+  @keyframes nudge { 50% { transform: scale(1.06); } }
+  .foot > :first-child { margin-left: 150px; }
   .err { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--a); padding: .6rem 1rem; border-radius: 10px; font-weight: 700; display: none; z-index: 5; }
 </style>
 </head>
@@ -161,9 +165,11 @@
   </section>
 </main>
 <div class="err" id="err"></div>
+<button class="sound" id="soundBtn" title="Music on/off (M)"></button>
 
 <script src="vendor/mqtt.min.js"></script>
 <script src="vendor/qrcode.js"></script>
+<script src="music.js"></script>
 <script src="host.js"></script>
 </body>
 </html>

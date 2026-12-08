@@ -10,7 +10,7 @@
         "February 2"
       ],
       "answer": 1,
-      "time": 20
+      "time": 15
     },
     {
       "question": "How many sides does a snowflake almost always have?",
@@ -21,7 +21,7 @@
         "8"
       ],
       "answer": 2,
-      "time": 20
+      "time": 15
     },
     {
       "question": "What is the coldest continent on Earth?",
@@ -32,7 +32,7 @@
         "North America"
       ],
       "answer": 0,
-      "time": 20
+      "time": 15
     },
     {
       "question": "What color is a polar bear's skin under its fur?",
@@ -43,7 +43,7 @@
         "Black"
       ],
       "answer": 3,
-      "time": 20
+      "time": 15
     },
     {
       "question": "Which of these animals hibernates through the winter?",
@@ -54,7 +54,7 @@
         "Red fox"
       ],
       "answer": 1,
-      "time": 20
+      "time": 15
     },
     {
       "question": "Which country hosted the 2026 Winter Olympics?",
@@ -65,7 +65,7 @@
         "Japan"
       ],
       "answer": 2,
-      "time": 20
+      "time": 15
     },
     {
       "question": "Which US city hosted the 2002 Winter Olympics?",
@@ -76,7 +76,7 @@
         "Anchorage"
       ],
       "answer": 0,
-      "time": 20
+      "time": 15
     },
     {
       "question": "Which winter sport uses brooms and a heavy granite stone slid across the ice?",
@@ -87,7 +87,7 @@
         "Curling"
       ],
       "answer": 3,
-      "time": 20
+      "time": 15
     },
     {
       "question": "How many nights does Hanukkah last?",
@@ -98,7 +98,7 @@
         "12"
       ],
       "answer": 2,
-      "time": 20
+      "time": 15
     },
     {
       "question": "On what date does Kwanzaa begin each year?",
@@ -109,7 +109,7 @@
         "January 6"
       ],
       "answer": 1,
-      "time": 20
+      "time": 15
     },
     {
       "question": "Lunar New Year 2027 starts the Year of which zodiac animal?",
@@ -120,7 +120,7 @@
         "Rooster"
       ],
       "answer": 0,
-      "time": 20
+      "time": 15
     },
     {
       "question": "Boston's snowiest winter on record, with over 110 inches of snow, was in which season?",
@@ -131,7 +131,7 @@
         "2014-15"
       ],
       "answer": 3,
-      "time": 20
+      "time": 15
     },
     {
       "question": "At what temperature does water freeze in Fahrenheit?",
@@ -142,7 +142,7 @@
         "100°F"
       ],
       "answer": 1,
-      "time": 20
+      "time": 15
     },
     {
       "question": "What is the name of the talking snowman in Disney's Frozen?",
@@ -153,7 +153,7 @@
         "Frosty"
       ],
       "answer": 2,
-      "time": 20
+      "time": 15
     },
     {
       "question": "Which country sends London a giant Christmas tree for Trafalgar Square every year?",
@@ -164,7 +164,7 @@
         "Denmark"
       ],
       "answer": 0,
-      "time": 20
+      "time": 15
     }
   ]
 }

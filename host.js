@@ -239,9 +239,36 @@ function qrDataUrl(text) {
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.replace(/black/g, "#0b1d3a"));
 }
 
+// ---------------- music ----------------
+let musicPhase = null, finalTimer = null, lastTickSec = null, chipsShown = false;
+function musicFor(phase) {
+  clearTimeout(finalTimer);
+  if (phase === "lobby" || phase === "leaderboard") Music.play("lobby");
+  else if (phase === "intro") { Music.stop(); Music.sfx("whoosh"); }
+  else if (phase === "question") { lastTickSec = null; Music.play("question"); }
+  else if (phase === "reveal") { Music.stop(); Music.sfx(Date.now() >= S.endsAt - 300 ? "gong" : "ding"); }
+  else if (phase === "final") {
+    Music.stop(); Music.sfx("drumroll");
+    finalTimer = setTimeout(() => { Music.sfx("fanfare"); finalTimer = setTimeout(() => Music.play("final"), 1800); }, 2700);
+  }
+}
+function soundButton() {
+  const b = $("soundBtn");
+  b.classList.toggle("ask", !Music.muted && !Music.unlocked);
+  b.textContent = Music.muted ? "🔇 Music off" : Music.unlocked ? "🔊 Music on" : "🔈 Click for music";
+}
+$("soundBtn").onclick = () => { if (!Music.justUnlocked || Music.muted) Music.toggle(); soundButton(); };
+Music.onChange(soundButton);
+// buttons shouldn't keep keyboard focus, or Space would press them again
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("button"); if (b) b.blur(); });
+document.addEventListener("keydown", e => { if (e.code === "KeyM") { Music.toggle(); soundButton(); } });
+setInterval(soundButton, 1000);
+soundButton();
+
 function render() {
   S = hostView();
   const phase = S.phase, q = S.question;
+  if (phase !== musicPhase) { musicPhase = phase; musicFor(phase); }
   const changed = phase !== lastPhase || (q && q.index) !== lastQ;
   lastPhase = phase; lastQ = q && q.index;
   clearInterval(tick);
@@ -258,9 +285,10 @@ function render() {
     for (const [id, c] of have) if (!ids.has(id)) c.remove();
     for (const p of S.players) {
       let c = have.get(p.id);
-      if (!c) { c = el("div", "chip", p.name); c.dataset.id = p.id; c.title = "Remove " + p.name; c.onclick = () => { if (confirm("Remove " + p.name + " from the game?")) kick(p.id); }; box.appendChild(c); }
+      if (!c) { if (chipsShown) Music.sfx("join"); c = el("div", "chip", p.name); c.dataset.id = p.id; c.title = "Remove " + p.name; c.onclick = () => { if (confirm("Remove " + p.name + " from the game?")) kick(p.id); }; box.appendChild(c); }
       c.classList.toggle("off", !p.online);
     }
+    chipsShown = true;
     return;
   }
 
@@ -309,8 +337,9 @@ function render() {
       $("qBtn").textContent = "Skip";
       $("qHint").textContent = `${S.answered} of ${S.connected} answered · Space = skip`;
       const upd = () => {
-        const left = Math.max(0, S.endsAt - Date.now());
-        $("timerN").textContent = Math.ceil(left / 1000);
+        const left = Math.max(0, S.endsAt - Date.now()), sec = Math.ceil(left / 1000);
+        $("timerN").textContent = sec;
+        if (sec !== lastTickSec) { lastTickSec = sec; if (sec > 0 && sec <= 5) Music.sfx("tick"); }
         timer.style.setProperty("--p", (left / (q.time * 1000)) * 100 + "%");
       };
       upd(); tick = setInterval(upd, 100);
